@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor SX — Painel Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#04080f; --panel:#0b1628; --border:#0d2a4a; --accent:#00e5ff; --accent2:#ff003c; --green:#00ff88; --yellow:#ffd700; --text:#c8e0f0; --dim:#4a6a8a; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Rajdhani',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px); background-size:40px 40px; pointer-events:none; z-index:0; }
+    header { position:relative; z-index:10; background:linear-gradient(180deg,#050d1a,transparent); border-bottom:1px solid var(--border); padding:0 30px; display:flex; align-items:center; justify-content:space-between; height:70px; }
+    .logo { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; letter-spacing:4px; display:flex; align-items:center; gap:12px; }
+    .logo-s{color:var(--accent2);} .logo-x{color:white;}
+    .logo-label{font-size:10px;letter-spacing:6px;color:var(--dim);display:block;font-weight:400;}
+    .corner{width:8px;height:8px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);}
+    .corner.br{border-top:none;border-left:none;border-bottom:2px solid var(--accent);border-right:2px solid var(--accent);}
+    .header-right{display:flex;align-items:center;gap:20px;}
+    .live-indicator{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:2px;color:var(--dim);font-weight:600;}
+    .pulse{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.5s infinite;}
+    .pulse.off{background:#333;box-shadow:none;animation:none;}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+    .status-bar{font-size:11px;letter-spacing:1px;padding:6px 14px;border-radius:4px;font-weight:700;border:1px solid transparent;}
+    .status-bar.ok  {color:var(--green); border-color:rgba(0,255,136,0.3); background:rgba(0,255,136,0.07);}
+    .status-bar.err {color:var(--accent2);border-color:rgba(255,0,60,0.3);  background:rgba(255,0,60,0.07);}
+    .status-bar.wait{color:var(--yellow);border-color:rgba(255,215,0,0.3);  background:rgba(255,215,0,0.07);}
+    main{position:relative;z-index:5;max-width:1200px;margin:0 auto;padding:30px 20px;}
+    .aviso-regras{background:#1a0800;border:2px solid #ff6600;border-radius:8px;padding:16px 20px;margin-bottom:20px;font-size:13px;line-height:1.8;color:#ffcc88;display:none;}
+    .aviso-regras strong{color:#ff9900;font-size:15px;display:block;margin-bottom:8px;}
+    .aviso-regras code{background:#0a0400;padding:6px 12px;border-radius:4px;color:#ffdd66;font-size:12px;display:block;margin:8px 0;white-space:pre;line-height:1.6;}
+    .debug-bar{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:10px 16px;margin-bottom:20px;font-size:12px;letter-spacing:1px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+    .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin-bottom:30px;}
+    .stat-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:18px 20px;position:relative;overflow:hidden;}
+    .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);}
+    .stat-card.green::before{background:var(--green);} .stat-card.yellow::before{background:var(--yellow);} .stat-card.red::before{background:var(--accent2);}
+    .stat-label{font-size:10px;letter-spacing:3px;color:var(--dim);font-weight:700;margin-bottom:8px;}
+    .stat-val{font-family:'Orbitron',monospace;font-size:28px;font-weight:700;color:white;line-height:1;}
+    .filters{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap;align-items:center;}
+    .filter-label{font-size:11px;letter-spacing:3px;color:var(--dim);font-weight:700;}
+    .filter-btn{background:transparent;border:1px solid var(--border);color:var(--dim);padding:7px 16px;border-radius:4px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;transition:all 0.2s;}
+    .filter-btn:hover,.filter-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,0.06);}
+    .search-box{margin-left:auto;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:4px;font-family:'Rajdhani',sans-serif;font-size:13px;width:220px;}
+    .search-box:focus{outline:none;border-color:var(--accent);} .search-box::placeholder{color:var(--dim);}
+    .section-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+    .section-title{font-family:'Orbitron',monospace;font-size:12px;letter-spacing:4px;color:var(--accent);font-weight:700;}
+    .section-line{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent);}
+    #listaMonitor{display:flex;flex-direction:column;gap:16px;}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:140px 1fr auto;transition:border-color 0.2s,transform 0.2s;animation:slideIn 0.4s ease both;}
+    .card:hover{border-color:rgba(0,229,255,0.3);transform:translateY(-1px);}
+    @keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .card.pendente{border-left:3px solid var(--yellow);}
+    .card.publicado{border-left:3px solid var(--green);}
+    .card-thumb{width:140px;min-height:120px;position:relative;overflow:hidden;background:#070f1c;display:flex;align-items:center;justify-content:center;}
+    .card-thumb img,.card-thumb video{width:140px;height:120px;object-fit:cover;cursor:pointer;display:block;}
+    .no-thumb{font-size:30px;color:#1a3a6d;}
+    .thumb-count{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.8);color:white;font-size:11px;padding:2px 8px;border-radius:20px;}
+    .card-body{padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0;}
+    .card-tags{display:flex;gap:8px;flex-wrap:wrap;}
+    .tag{font-size:10px;letter-spacing:2px;font-weight:700;padding:3px 10px;border-radius:3px;border:1px solid;}
+    .tag.pendente {color:var(--yellow);border-color:rgba(255,215,0,0.4); background:rgba(255,215,0,0.06);}
+    .tag.publicado{color:var(--green); border-color:rgba(0,255,136,0.4);  background:rgba(0,255,136,0.06);}
+    .tag.cat      {color:var(--accent);border-color:rgba(0,229,255,0.3);  background:rgba(0,229,255,0.04);}
+    .card-title{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:white;letter-spacing:1px;}
+    .card-preco{font-family:'Orbitron',monospace;font-size:17px;font-weight:700;color:var(--green);}
+    .card-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);}
+    .card-desc{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .card-data{font-size:11px;color:#5a8abf;letter-spacing:1px;margin-top:2px;}
+    .card-actions{padding:16px;display:flex;flex-direction:column;gap:8px;justify-content:center;border-left:1px solid var(--border);min-width:130px;background:rgba(0,0,0,0.15);}
+    .btn-action{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:5px;border:1px solid;cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;transition:all 0.2s;white-space:nowrap;text-decoration:none;background:transparent;}
+    .btn-publish{color:var(--green);border-color:rgba(0,255,136,0.4);background:rgba(0,255,136,0.07);}
+    .btn-publish:hover:not([disabled]){background:rgba(0,255,136,0.18);box-shadow:0 0 12px rgba(0,255,136,0.2);}
+    .btn-publish[disabled]{opacity:0.4;cursor:not-allowed;}
+    .btn-delete{color:var(--accent2);border-color:rgba(255,0,60,0.5);background:rgba(255,0,60,0.1);}
+    .btn-delete:hover{background:rgba(255,0,60,0.25);box-shadow:0 0 16px rgba(255,0,60,0.35);border-color:rgba(255,0,60,0.8);}
+    .btn-wa{color:#25D366;border-color:rgba(37,211,102,0.3);background:rgba(37,211,102,0.06);}
+    .btn-wa:hover{background:rgba(37,211,102,0.16);}
+    .empty{text-align:center;padding:60px 20px;color:var(--dim);}
+    .empty-icon{font-size:48px;display:block;margin-bottom:16px;opacity:0.4;}
+    .empty-label{font-family:'Orbitron',monospace;font-size:12px;letter-spacing:4px;}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.93);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;}
+    .modal-overlay img,.modal-overlay video{max-width:90vw;max-height:90vh;border-radius:8px;}
+    .notif{position:fixed;top:80px;right:20px;z-index:9998;padding:14px 22px;border-radius:6px;font-weight:700;font-size:14px;letter-spacing:1px;border:1px solid;animation:notifIn 0.3s ease both;max-width:340px;}
+    .notif.ok  {color:var(--green); border-color:rgba(0,255,136,0.4);background:#04100a;}
+    .notif.err {color:var(--accent2);border-color:rgba(255,0,60,0.4); background:#100408;}
+    .notif.info{color:var(--accent);border-color:rgba(0,229,255,0.4);background:#04080f;}
+    @keyframes notifIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+    @keyframes newGlow{0%{box-shadow:0 0 0 0 rgba(0,229,255,0.7)}70%{box-shadow:0 0 0 12px rgba(0,229,255,0)}100%{box-shadow:0 0 0 0 rgba(0,229,255,0)}}
+    .card.isNew{animation:newGlow 1s ease 3;border-color:rgba(0,229,255,0.6);}
+    @media(max-width:700px){
+      .card{grid-template-columns:1fr;} .card-thumb{width:100%;height:160px;} .card-thumb img,.card-thumb video{width:100%;height:160px;}
+      .card-actions{flex-direction:row;border-left:none;border-top:1px solid var(--border);flex-wrap:wrap;}
+      .stats-row{grid-template-columns:1fr 1fr;} header{padding:0 16px;} .logo-label,.search-box{display:none;}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="corner"></div>
+    <div>
+      <span>Classificados <span class="logo-s">S</span><span class="logo-x">X</span></span>
+      <span class="logo-label">PAINEL MONITOR</span>
+    </div>
+    <div class="corner br"></div>
+  </div>
+  <div class="header-right">
+    <div class="live-indicator">
+      <div class="pulse off" id="pulseDot"></div>
+      <span id="liveLabel">AGUARDANDO</span>
+    </div>
+    <div class="status-bar wait" id="statusBar">CONECTANDO...</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Aviso de regras — aparece só se der erro de permissão -->
+  <div class="aviso-regras" id="avisoRegras">
+    <strong>⚠️ ERRO DE PERMISSÃO — Configure as Regras do Firestore!</strong>
+    No Firebase Console → Firestore Database → Regras, substitua tudo por:
+    <code>rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write, delete: if true;
+    }
+  }
+}</code>
+    Depois clique em <strong>Publicar</strong>. Sem isso publicar e excluir são bloqueados.
+  </div>
+
+  <div class="debug-bar">
+    <span style="color:var(--dim);font-weight:700;letter-spacing:2px;font-size:11px;">BANCO: cadastro &nbsp;|&nbsp; COLEÇÃO: posts &nbsp;|&nbsp; FILTRO: tipo=classificado</span>
+    <span id="debugInfo" style="color:#ffd700;margin-left:10px;">Iniciando...</span>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">        <div class="stat-label">TOTAL</div>      <div class="stat-val" id="statTotal">0</div></div>
+    <div class="stat-card green">  <div class="stat-label">PUBLICADOS</div> <div class="stat-val" id="statPub">0</div></div>
+    <div class="stat-card yellow"> <div class="stat-label">PENDENTES</div>  <div class="stat-val" id="statPend">0</div></div>
+    <div class="stat-card red">    <div class="stat-label">EXCLUÍDOS</div>  <div class="stat-val" id="statDel">0</div></div>
+  </div>
+
+  <div class="filters">
+    <span class="filter-label">FILTRO:</span>
+    <button class="filter-btn active" onclick="setFiltro('todos',this)">TODOS</button>
+    <button class="filter-btn" onclick="setFiltro('publicado',this)">✅ PUBLICADOS</button>
+    <button class="filter-btn" onclick="setFiltro('pendente',this)">⏳ PENDENTES</button>
+    <input class="search-box" type="text" id="searchBox" placeholder="🔍 Buscar..." oninput="renderCards()">
+  </div>
+
+  <div class="section-header">
+    <span class="section-title">MONITOR EM TEMPO REAL</span>
+    <div class="section-line"></div>
+  </div>
+
+  <div id="listaMonitor">
+    <div class="empty"><span class="empty-icon">📡</span><div class="empty-label">AGUARDANDO CONEXÃO...</div></div>
+  </div>
+</main>
+
+<script type="module">
+import { initializeApp }    from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
+import { getFirestore, collection, query, where, onSnapshot, doc, updateDoc, deleteDoc }
+  from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js';
+
+const app  = initializeApp({
+  apiKey: "AIzaSyCXTQ932v0Amnbtha01BzFsUfUZKnwYQIA",
+  authDomain: "chofer-522be.firebaseapp.com",
+  projectId: "chofer-522be",
+  storageBucket: "chofer-522be.firebasestorage.app",
+  messagingSenderId: "81306033578",
+  appId: "1:81306033578:web:0c3688bc455a51b972dfd3"
+});
+
+const db   = getFirestore(app, 'cadastro');
+const auth = getAuth(app);
+
+let todosAnuncios = [];
+let filtroAtivo   = 'todos';
+let idsVistos     = new Set();
+let isFirstLoad   = true;
+let deletedCount  = 0;
+
+const diasSemana = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+// ── Expõe funções globais ANTES de qualquer renderização ──
+window.setFiltro = setFiltro;
+window._publicar = publicar;
+window._excluir  = excluir;
+window._midia    = abrirMidia;
+
+// ── Utilitários ───────────────────────────────────────────
+function setStatus(msg, tipo) {
+  const el  = document.getElementById('statusBar');
+  const dot = document.getElementById('pulseDot');
+  const lbl = document.getElementById('liveLabel');
+  el.textContent = msg;
+  el.className   = 'status-bar ' + (tipo || 'wait');
+  if (tipo === 'ok') { dot.classList.remove('off'); lbl.textContent = 'AO VIVO'; }
+  else               { dot.classList.add('off');    lbl.textContent = tipo === 'err' ? 'OFFLINE' : 'AGUARDANDO'; }
+}
+
+function setDebug(msg, cor) {
+  const el = document.getElementById('debugInfo');
+  if (el) { el.textContent = msg; el.style.color = cor || '#4a6a8a'; }
+}
+
+function showNotif(msg, tipo) {
+  const n = document.createElement('div');
+  n.className   = 'notif ' + (tipo || 'info');
+  n.textContent = msg;
+  document.body.appendChild(n);
+  setTimeout(() => { if (n.parentNode) n.remove(); }, 4000);
+}
+
+function mostrarAvisoRegras() {
+  document.getElementById('avisoRegras').style.display = 'block';
+  document.getElementById('avisoRegras').scrollIntoView({ behavior: 'smooth' });
+}
+
+function updateStats() {
+  let pub = 0, pend = 0;
+  todosAnuncios.forEach(a => { if (getStatus(a) === 'publicado') pub++; else pend++; });
+  document.getElementById('statTotal').textContent = todosAnuncios.length;
+  document.getElementById('statPub').textContent   = pub;
+  document.getElementById('statPend').textContent  = pend;
+  document.getElementById('statDel').textContent   = deletedCount;
+}
+
+function getStatus(a) { return a.publicado === true ? 'publicado' : 'pendente'; }
+
+function isVideo(url) {
+  if (!url) return false;
+  return /\.(mp4|mov|webm|avi|mkv)/i.test(url) || url.includes('video');
+}
+
+function fmtData(a) {
+  try {
+    if (!a.data) return '';
+    const d   = a.data.toDate ? a.data.toDate() : new Date(a.data.seconds * 1000);
+    const dia  = diasSemana[d.getDay()];
+    const data = d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric' });
+    const hora = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+    return `📅 ${dia}, ${data} às ${hora}`;
+  } catch(e) { return ''; }
+}
+
+// ── Filtro ─────────────────────────────────────────────────
+function setFiltro(f, btn) {
+  filtroAtivo = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCards();
+}
+
+// ── Renderização ───────────────────────────────────────────
+function renderCards() {
+  const busca = (document.getElementById('searchBox').value || '').toLowerCase();
+  let lista = todosAnuncios.slice();
+
+  if (filtroAtivo !== 'todos')
+    lista = lista.filter(a => getStatus(a) === filtroAtivo);
+
+  if (busca)
+    lista = lista.filter(a =>
+      (a.nome||'').toLowerCase().includes(busca) ||
+      (a.categoria||'').toLowerCase().includes(busca) ||
+      (a.bairro||'').toLowerCase().includes(busca) ||
+      (a.descricao||'').toLowerCase().includes(busca)
+    );
+
+  const container = document.getElementById('listaMonitor');
+  if (lista.length === 0) {
+    container.innerHTML = '<div class="empty"><span class="empty-icon">🔎</span><div class="empty-label">NENHUM POST ENCONTRADO</div></div>';
+    return;
+  }
+  // Renderiza todos os cards de uma vez
+  container.innerHTML = lista.map(buildCard).join('');
+}
+
+function buildCard(a) {
+  const status = getStatus(a);
+  let midias   = a.midia || a.fotos || a.imagens || [];
+  if (typeof midias === 'string') midias = [midias];
+
+  let thumbHtml = '<div class="no-thumb">📷</div>';
+  if (midias.length > 0) {
+    const url = midias[0];
+    // Escapa a URL para uso seguro no onclick
+    const urlEsc = url.replace(/'/g, "\\'");
+    thumbHtml = isVideo(url)
+      ? `<video src="${url}" muted playsinline onclick="window._midia('${urlEsc}',true)" style="cursor:pointer;"></video>`
+      : `<img src="${url}" onclick="window._midia('${urlEsc}',false)" onerror="this.style.display='none'">`;
+  }
+
+  const isNew  = (!idsVistos.has(a.id) && !isFirstLoad) ? 'isNew' : '';
+  const preco  = a.preco ? 'R$ ' + Number(a.preco).toLocaleString('pt-BR') : '';
+  const waNum  = a.whatsapp || a.telefone || '';
+
+  // Publicar: só desabilitado se já publicado
+  const btnPub = status !== 'publicado'
+    ? `<button class="btn-action btn-publish" onclick="window._publicar('${a.id}')">✅ PUBLICAR</button>`
+    : `<button class="btn-action btn-publish" disabled>✅ PUBLICADO</button>`;
+
+  const btnWa = waNum
+    ? `<a class="btn-action btn-wa" href="https://wa.me/55${waNum}" target="_blank">💬 ZAPA</a>`
+    : '';
+
+  // Excluir: SEMPRE ativo — nunca disabled, qualquer status
+  const btnDel = `<button class="btn-action btn-delete" onclick="window._excluir('${a.id}')">🗑️ EXCLUIR</button>`;
+
+  return `
+  <div class="card ${status} ${isNew}" id="card-${a.id}">
+    <div class="card-thumb">
+      ${thumbHtml}
+      ${midias.length > 1 ? `<div class="thumb-count">${isVideo(midias[0]) ? '🎥' : '📷'} ${midias.length}</div>` : ''}
+    </div>
+    <div class="card-body">
+      <div class="card-tags">
+        <span class="tag ${status}">${status.toUpperCase()}</span>
+        ${a.categoria ? `<span class="tag cat">${a.categoria}</span>` : ''}
+      </div>
+      <div class="card-title">${a.nome || a.titulo || 'Sem título'}${a.ano ? ' (' + a.ano + ')' : ''}</div>
+      ${preco ? `<div class="card-preco">${preco}</div>` : ''}
+      <div class="card-meta">
+        ${a.bairro || a.estado ? `<span>📍 ${a.bairro || ''}${a.estado ? ', ' + a.estado : ''}</span>` : ''}
+        ${waNum ? `<span>📱 ${waNum}</span>` : ''}
+      </div>
+      ${a.descricao ? `<div class="card-desc">${a.descricao}</div>` : ''}
+      <div class="card-data">${fmtData(a)}</div>
+    </div>
+    <div class="card-actions">
+      ${btnPub}
+      ${btnWa}
+      ${btnDel}
+    </div>
+  </div>`;
+}
+
+// ── Ação: Publicar ─────────────────────────────────────────
+async function publicar(id) {
+  if (!confirm('Publicar este anúncio nos classificados?')) return;
+  try {
+    await updateDoc(doc(db, 'posts', id), { publicado: true });
+    showNotif('✅ Publicado! Aparecerá nos classificados.', 'ok');
+  } catch(e) {
+    showNotif('❌ Erro ao publicar: ' + e.message, 'err');
+    if (e.code === 'permission-denied') mostrarAvisoRegras();
+    console.error('Erro publicar:', e);
+  }
+}
+
+// ── Ação: Excluir — funciona SEMPRE ────────────────────────
+async function excluir(id) {
+  if (!confirm('⚠️ Excluir permanentemente este anúncio?')) return;
+
+  const cardEl = document.getElementById('card-' + id);
+  if (cardEl) cardEl.style.opacity = '0.4';
+
+  try {
+    await deleteDoc(doc(db, 'posts', id));
+    deletedCount++;
+    showNotif('🗑️ Anúncio excluído!', 'info');
+    // Remove da lista local — não depende do onSnapshot voltar
+    todosAnuncios = todosAnuncios.filter(a => a.id !== id);
+    updateStats();
+    renderCards();
+  } catch(e) {
+    if (cardEl) cardEl.style.opacity = '1';
+    showNotif('❌ Erro ao excluir: ' + e.message, 'err');
+    if (e.code === 'permission-denied') mostrarAvisoRegras();
+    console.error('Erro excluir:', e);
+  }
+}
+
+// ── Galeria ────────────────────────────────────────────────
+function abrirMidia(url, video) {
+  const m = document.createElement('div');
+  m.className = 'modal-overlay';
+  m.innerHTML = video
+    ? `<video src="${url}" controls autoplay style="max-width:90vw;max-height:90vh;border-radius:8px;"></video>`
+    : `<img src="${url}" style="max-width:90vw;max-height:90vh;border-radius:8px;">`;
+  m.onclick = () => m.remove();
+  document.body.appendChild(m);
+}
+
+// ── Listener de dados ──────────────────────────────────────
+function processarSnap(snap) {
+  const novosIds = new Set(snap.docs.map(d => d.id));
+  setStatus('✅ MONITOR ATIVO', 'ok');
+  setDebug(`${snap.size} post(s) — ${new Date().toLocaleTimeString('pt-BR')}`, snap.size > 0 ? '#00ff88' : '#ffd700');
+
+  if (!isFirstLoad) {
+    snap.docs.forEach(d => {
+      if (!idsVistos.has(d.id)) {
+        const dt = d.data();
+        showNotif('🆕 NOVO: ' + (dt.nome || dt.titulo || 'Sem nome'), 'info');
+      }
+    });
+  }
+
+  todosAnuncios = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  todosAnuncios.sort((a, b) => (b.data?.seconds || 0) - (a.data?.seconds || 0));
+  idsVistos   = novosIds;
+  isFirstLoad = false;
+  updateStats();
+  renderCards();
+}
+
+function iniciarListener() {
+  setDebug('Conectando...', '#ffd700');
+
+  // Query com filtro tipo=classificado
+  const q = query(collection(db, 'posts'), where('tipo', '==', 'classificado'));
+
+  onSnapshot(q, processarSnap, err => {
+    // Fallback: carrega tudo e filtra localmente (caso não tenha índice)
+    console.warn('Query filtrada falhou, usando fallback:', err.message);
+    onSnapshot(collection(db, 'posts'), snap => {
+      // Filtra apenas classificados localmente
+      const docsClassificados = {
+        docs: snap.docs.filter(d => d.data().tipo === 'classificado'),
+        size: snap.docs.filter(d => d.data().tipo === 'classificado').length
+      };
+      processarSnap(docsClassificados);
+    });
+  });
+}
+
+// ── Inicialização ──────────────────────────────────────────
+async function iniciar() {
+  try {
+    await signInAnonymously(auth);
+    setDebug('Autenticado! Carregando dados...', '#00e5ff');
+  } catch(e) {
+    setDebug('Erro de autenticação: ' + e.message, '#ff003c');
+    setStatus('❌ ERRO DE AUTH', 'err');
+    return;
+  }
+  iniciarListener();
+}
+
+iniciar();
+</script>
+</body>
+</html>
